@@ -10,6 +10,7 @@
 #endif
 
 #include "Account.h"
+#include "DataStore.h"
 #include "Library.h"
 
 namespace
@@ -131,7 +132,8 @@ bool LoginFlow(Account& auth)
 void ShowMainMenu(const Account& auth)
 {
     std::cout << "\n========== 图书借阅管理系统 ==========\n"
-              << " 当前用户：" << auth.CurrentUsername() << "\n"
+              << " 当前用户：" << auth.CurrentUsername()
+              << "（" << auth.CurrentRole() << "）\n"
               << "--------------------------------------\n"
               << " 1. 新增资源        2. 增加库存\n"
               << " 3. 查看单个资源    4. 查看全部资源\n"
@@ -141,6 +143,8 @@ void ShowMainMenu(const Account& auth)
               << "11. 查看借阅记录   12. 借阅统计\n"
               << "13. 添加读者       14. 删除读者\n"
               << "15. 罚款单管理     16. 借阅热度统计\n"
+              << "17. 修改密码       18. 新增账号\n"
+              << "19. 删除账号       99. 注销\n"
               << " 0. 退出\n"
               << "======================================\n";
 }
@@ -148,7 +152,7 @@ void ShowMainMenu(const Account& auth)
 void ShowCategories(Library& library)
 {
     std::cout << "已有分类：";
-    const auto& categories = library.Resources().Categories();
+    const std::vector<Category>& categories = library.Resources().Categories();
     for (std::size_t i = 0; i < categories.size(); ++i)
         std::cout << categories[i] << "  ";
     std::cout << "\n";
@@ -208,8 +212,37 @@ void ReduceStockFlow(Library& library)
     library.Resources().ReduceStock(id, count);
 }
 
-void BorrowFlow(Library& library)
+std::string EnsureReaderBound(Library& library, Account& auth)
 {
+    const std::string bound = auth.CurrentReaderId();
+    if (!bound.empty())
+        return bound;
+
+    const std::string readerId = auth.CurrentUsername();
+    if (library.Readers().Find(readerId) == nullptr)
+    {
+        if (!library.Readers().AddStudent(readerId, readerId, "未填写", true))
+            return "";
+    }
+    if (!auth.BindReader(readerId))
+        return "";
+    return readerId;
+}
+
+void BorrowFlow(Library& library, Account& auth)
+{
+    if (!auth.IsAdmin())
+    {
+        // 普通用户只用自己的账号借书，不显示读者列表，避免看到别人的信息
+        const std::string readerId = EnsureReaderBound(library, auth);
+        if (readerId.empty())
+            return;
+        const std::string resourceId = ReadText("资源编号：");
+        library.Loans().Borrow(resourceId, readerId);
+        return;
+    }
+
+    // 管理员要代读者借书，所以保留“显示读者列表并选择”的方式
     std::cout << "\n读者列表：\n";
     library.Readers().ShowAll();
     const std::string resourceId = ReadText("资源编号：");
@@ -217,10 +250,20 @@ void BorrowFlow(Library& library)
     library.Loans().Borrow(resourceId, readerId);
 }
 
-void ReturnFlow(Library& library)
+void ReturnFlow(Library& library, Account& auth)
 {
+    std::string readerId;
+    if (auth.IsAdmin())
+    {
+        readerId = ReadText("读者编号（学号/工号）：");
+    }
+    else
+    {
+        readerId = EnsureReaderBound(library, auth);
+        if (readerId.empty())
+            return;
+    }
     const std::string resourceId = ReadText("资源编号：");
-    const std::string readerId = ReadText("读者编号（学号/工号）：");
     library.Loans().Return(resourceId, readerId);
 }
 
@@ -233,7 +276,7 @@ void ModifyFlow(Library& library)
         std::cout << "未找到资源。\n";
         return;
     }
-    std::cout << "当前信息：" << *resource << "\n";
+    std::cout << "当前信息：" << *resource << "\n";  // 多态：输出流 << 触发虚函数 Show
     const std::string name = ReadText("新名称（直接回车保持不变）：");
     const std::string category = ReadText("新分类（直接回车保持不变）：");
     library.Resources().Modify(id, name, category);
@@ -253,8 +296,17 @@ void SearchFlow(Library& library)
         std::cout << i + 1 << ". " << *result[i] << "\n";
 }
 
-void RecordsFlow(Library& library)
+void RecordsFlow(Library& library, Account& auth)
 {
+    if (!auth.IsAdmin())
+    {
+        // 普通用户只能看自己的借阅记录，不能输入别人的编号
+        const std::string readerId = EnsureReaderBound(library, auth);
+        if (readerId.empty())
+            return;
+        library.Loans().ShowRecords(readerId);
+        return;
+    }
     const std::string readerId = ReadText("读者编号（直接回车查看全部）：");
     library.Loans().ShowRecords(readerId);
 }
@@ -322,6 +374,108 @@ void FineFlow(Library& library)
     else if (choice != 0)
         std::cout << "没有该选项。\n";
 }
+
+void ChangePasswordFlow(Account& auth)
+{
+    const std::string oldPassword = ReadPassword("原密码：");
+    if (std::cin.eof())
+        return;
+    const std::string newPassword = ReadPassword("新密码：");
+    if (std::cin.eof())
+        return;
+    auth.ChangeCurrentPassword(oldPassword, newPassword);
+}
+
+void AddAccountFlow(Account& auth, Library& library)
+{
+    std::cout << "\n账号类型：1-管理员  2-普通用户\n";
+    const int type = ReadInt("账号类型：");
+    if (type != 1 && type != 2)
+    {
+        std::cout << "账号类型无效。\n";
+        return;
+    }
+
+    const std::string username = ReadText("用户名：");
+    if (std::cin.eof())
+        return;
+    const std::string password = ReadPassword("密码（至少 6 位）：");
+    if (std::cin.eof())
+        return;
+
+    std::string readerId;
+    if (type == 2)
+    {
+        // 普通用户不需要学号：内部直接用账号名作为借阅档案编号
+        readerId = username;
+        if (library.Readers().Find(readerId) == nullptr)
+        {
+            if (!library.Readers().AddStudent(readerId, username, "未填写", true))
+                return;
+        }
+    }
+    auth.AddAccount(username, password, type == 1, readerId);
+}
+
+void DeleteAccountFlow(Account& auth)
+{
+    const std::string username = ReadText("用户名：");
+    if (std::cin.eof())
+        return;
+    auth.DeleteAccount(username);
+}
+
+// 这些菜单项会改动数据：执行完立刻存盘，重新运行时才看得到这次的结果
+bool IsMutatingChoice(int choice)
+{
+    switch (choice)
+    {
+    case 1:
+    case 2:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
+    case 9:
+    case 13:
+    case 14:
+    case 15:
+    case 17:
+    case 18:
+    case 19:
+        return true;
+    default:
+        return false;
+    }
+}
+
+void SaveChanges(const DataStore& store, const Library& library, const Account& account)
+{
+    if (store.Save(library, account))
+        std::cout << "（数据已保存）\n";
+    // 保存失败时 Save 内部会打印具体原因
+}
+
+// 仅管理员可用的功能：增删改资源、改库存、管理读者 / 罚款单 / 账号
+bool IsAdminOnlyChoice(int choice)
+{
+    switch (choice)
+    {
+    case 1:
+    case 2:
+    case 5:
+    case 6:
+    case 9:
+    case 13:
+    case 14:
+    case 15:
+    case 18:
+    case 19:
+        return true;
+    default:
+        return false;
+    }
+}
 } // namespace
 
 int main()
@@ -333,8 +487,25 @@ int main()
 
     Library library;
     Account auth;
+    const DataStore store(DataStore::DefaultPath());
 
-    while (!std::cin.eof())
+    // 启动时先读上一次运行保存下来的数据；文件不存在（或损坏）才算“首次运行”
+    const bool restored = store.Exists() && store.Load(library, auth);
+    if (!restored)
+    {
+        DataStore::SeedDefaults(library);
+        std::cout << "首次运行，已初始化 3 条演示资源（编号 1、2、3）。\n";
+        store.Save(library, auth);
+    }
+
+    if (restored)
+    {
+        std::cout << "已载入上次运行的数据：资源 " << library.Resources().All().size()
+                  << " 条，读者 " << library.Readers().All().size() << " 人。\n";
+    }
+
+    bool running = true;
+    while (running && !std::cin.eof())
     {
         if (!auth.IsLoggedIn())
         {
@@ -348,43 +519,90 @@ int main()
         if (std::cin.eof())
             break;
 
-        if (choice == 0)
+        // 普通用户只能用查看 / 查询 / 借还 / 改密码，改库存等只有管理员能做
+        if (!auth.IsAdmin() && IsAdminOnlyChoice(choice))
+        {
+            std::cout << "该功能仅管理员可用。\n";
+            continue;
+        }
+
+        switch (choice)
+        {
+        case 0:
+            running = false;
             break;
-        else if (choice == 1)
+        case 1:
             AddResourceFlow(library);
-        else if (choice == 2)
+            break;
+        case 2:
             AddStockFlow(library);
-        else if (choice == 3)
+            break;
+        case 3:
             library.Resources().ShowOne(ReadText("资源编号："));
-        else if (choice == 4)
+            break;
+        case 4:
             library.Resources().ShowAll();
-        else if (choice == 5)
+            break;
+        case 5:
             ReduceStockFlow(library);
-        else if (choice == 6)
+            break;
+        case 6:
             DeleteResourceFlow(library);
-        else if (choice == 7)
-            BorrowFlow(library);
-        else if (choice == 8)
-            ReturnFlow(library);
-        else if (choice == 9)
+            break;
+        case 7:
+            BorrowFlow(library, auth);
+            break;
+        case 8:
+            ReturnFlow(library, auth);
+            break;
+        case 9:
             ModifyFlow(library);
-        else if (choice == 10)
+            break;
+        case 10:
             SearchFlow(library);
-        else if (choice == 11)
-            RecordsFlow(library);
-        else if (choice == 12)
+            break;
+        case 11:
+            RecordsFlow(library, auth);
+            break;
+        case 12:
             library.ShowStatistics();
-        else if (choice == 13)
+            break;
+        case 13:
             AddReaderFlow(library);
-        else if (choice == 14)
+            break;
+        case 14:
             DeleteReaderFlow(library);
-        else if (choice == 15)
+            break;
+        case 15:
             FineFlow(library);
-        else if (choice == 16)
+            break;
+        case 16:
             library.Loans().ShowRanking();
-        else
+            break;
+        case 17:
+            ChangePasswordFlow(auth);
+            break;
+        case 18:
+            AddAccountFlow(auth, library);
+            break;
+        case 19:
+            DeleteAccountFlow(auth);
+            break;
+        case 99:
+            auth.Logout();
+            break;
+        default:
             std::cout << "没有该选项。\n";
+            break;
+        }
+
+        // 只有改动过数据的操作才立刻落盘，避免无谓地反复写文件
+        if (running && IsMutatingChoice(choice))
+            SaveChanges(store, library, auth);
     }
+
+    if (!store.Save(library, auth))
+        std::cout << "退出前保存数据失败，请检查数据文件是否可写。\n";
 
     std::cout << "感谢使用，再见！\n";
     return 0;

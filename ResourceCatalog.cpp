@@ -19,7 +19,7 @@ ResourceCatalog::ResourceCatalog()
 ResourceCatalog::~ResourceCatalog()
 {
     for (std::size_t i = 0; i < resources.size(); ++i)
-        delete resources[i];
+        delete resources[i];  // 基类指针 delete：虚析构函数保证正确析构派生对象
 }
 
 bool ResourceCatalog::Add(Resource* resource)
@@ -32,7 +32,7 @@ bool ResourceCatalog::Add(Resource* resource)
         delete resource;
         return false;
     }
-    resources.push_back(resource);
+    resources.push_back(resource);  // 派生类指针向上转型为 Resource* 存入 vector
     return true;
 }
 
@@ -187,7 +187,7 @@ void ResourceCatalog::ShowAll() const
         return;
     }
     for (std::size_t i = 0; i < resources.size(); ++i)
-        std::cout << i + 1 << ". " << *resources[i] << "\n";
+        std::cout << i + 1 << ". " << *resources[i] << "\n";  // 多态：同一行输出三种资源
 }
 
 std::vector<Resource*> ResourceCatalog::Search(const std::string& keyword) const
@@ -208,12 +208,7 @@ std::vector<Resource*> ResourceCatalog::Search(const std::string& keyword) const
 
 Resource* ResourceCatalog::Find(const std::string& id)
 {
-    for (std::size_t i = 0; i < resources.size(); ++i)
-    {
-        if (resources[i]->GetId() == id)
-            return resources[i];
-    }
-    return nullptr;
+    return const_cast<Resource*>(static_cast<const ResourceCatalog&>(*this).Find(id));
 }
 
 const Resource* ResourceCatalog::Find(const std::string& id) const
@@ -226,12 +221,87 @@ const Resource* ResourceCatalog::Find(const std::string& id) const
     return nullptr;
 }
 
-const Repository<Category>& ResourceCatalog::Categories() const
+const std::vector<Category>& ResourceCatalog::Categories() const
 {
     return categories;
 }
 
-const Repository<Resource*>& ResourceCatalog::All() const
+const std::vector<Resource*>& ResourceCatalog::All() const
 {
     return resources;
+}
+
+namespace
+{
+// 按快照里的 type 造出对应的派生类对象（多态：一份数据还原成三种资源）
+Resource* CreateResource(const ResourceSnapshot& item)
+{
+    if (item.type == "BOOK")
+        return new Book(item.id, item.name, item.category, item.author,
+                        item.publisher, item.stock);
+    if (item.type == "MAGAZINE")
+        return new Magazine(item.id, item.name, item.category, item.issue, item.stock);
+    if (item.type == "ES")
+        return new ES(item.id, item.name, item.category, item.format, item.sizeMB);
+    return nullptr;  // 未知类型直接丢弃，保证读入坏数据也不会出错
+}
+} // namespace
+
+std::vector<ResourceSnapshot> ResourceCatalog::Snapshot() const
+{
+    std::vector<ResourceSnapshot> items;
+    items.reserve(resources.size());
+    for (std::size_t i = 0; i < resources.size(); ++i)
+    {
+        const Resource* resource = resources[i];
+        ResourceSnapshot item;
+        item.id = resource->GetId();
+        item.name = resource->GetName();
+        item.category = resource->GetCategory();
+
+        const PhysicalResource* physical = dynamic_cast<const PhysicalResource*>(resource);
+        if (physical != nullptr)
+            item.stock = physical->GetStock();
+
+        const Book* book = dynamic_cast<const Book*>(resource);
+        const Magazine* magazine = dynamic_cast<const Magazine*>(resource);
+        const ES* electronic = dynamic_cast<const ES*>(resource);
+        if (book != nullptr)
+        {
+            item.type = "BOOK";
+            item.author = book->GetAuthor();
+            item.publisher = book->GetPublisher();
+        }
+        else if (magazine != nullptr)
+        {
+            item.type = "MAGAZINE";
+            item.issue = magazine->GetIssue();
+        }
+        else if (electronic != nullptr)
+        {
+            item.type = "ES";
+            item.format = electronic->GetFormat();
+            item.sizeMB = electronic->GetSizeMB();
+        }
+        else
+        {
+            continue;  // 未知类型不导出，读回时也就不会出错
+        }
+        items.push_back(item);
+    }
+    return items;
+}
+
+void ResourceCatalog::Restore(const std::vector<ResourceSnapshot>& items)
+{
+    for (std::size_t i = 0; i < resources.size(); ++i)
+        delete resources[i];  // 虚析构：按真实类型释放
+    resources.clear();
+
+    for (std::size_t i = 0; i < items.size(); ++i)
+    {
+        Resource* resource = CreateResource(items[i]);
+        if (resource != nullptr)
+            resources.push_back(resource);
+    }
 }

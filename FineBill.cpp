@@ -1,4 +1,4 @@
-﻿#pragma execution_character_set("utf-8")
+#pragma execution_character_set("utf-8")
 #include "FineBill.h"
 #include "BorrowDate.h"
 
@@ -18,6 +18,19 @@ FineBill::FineBill(const std::string& billId,
       amount(amount > 0.0 ? amount : 0.0),
       billTime(std::time(nullptr)),
       paid(false)
+{
+}
+
+FineBill::FineBill(const FineBillSnapshot& snapshot)
+    : billId(snapshot.billId),
+      readerId(snapshot.readerId),
+      readerName(snapshot.readerName),
+      resourceId(snapshot.resourceId),
+      resourceName(snapshot.resourceName),
+      reason(snapshot.reason),
+      amount(snapshot.amount > 0.0 ? snapshot.amount : 0.0),
+      billTime(snapshot.billTime),
+      paid(snapshot.paid)
 {
 }
 
@@ -51,9 +64,24 @@ void FineBill::MarkPaid()
     paid = true;
 }
 
+FineBillSnapshot FineBill::Snapshot() const
+{
+    FineBillSnapshot snapshot;
+    snapshot.billId = billId;
+    snapshot.readerId = readerId;
+    snapshot.readerName = readerName;
+    snapshot.resourceId = resourceId;
+    snapshot.resourceName = resourceName;
+    snapshot.reason = reason;
+    snapshot.amount = amount;
+    snapshot.billTime = billTime;
+    snapshot.paid = paid;
+    return snapshot;
+}
+
 void FineBill::Show(std::ostream& os) const
 {
-    std::ostringstream money;
+    std::ostringstream money;  // 输出流：金额保留两位小数
     money << std::fixed << std::setprecision(2) << amount;
 
     os << "单号:" << billId << " 日期:" << GetBillDateText()

@@ -16,6 +16,18 @@ std::string Money(double amount)
     text << std::fixed << std::setprecision(2) << amount;
     return text.str();
 }
+
+int ToInt(const std::string& text)
+{
+    try
+    {
+        return std::stoi(text);
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
 } // namespace
 
 FineService::FineService(ResourceCatalog& resources, ReaderRegistry& readers)
@@ -51,7 +63,7 @@ bool FineService::IssueFine(const std::string& readerId, const std::string& reso
     }
 
     std::ostringstream number;
-    number << "F" << std::setw(4) << std::setfill('0') << nextFineNumber++;
+    number << "F" << std::setw(4) << std::setfill('0') << nextFineNumber++;  // 输出流：单号 F0001
     fines.push_back(FineBill(number.str(), reader->GetId(), reader->GetName(),
                              resourceId, resourceName, reason, amount));
 
@@ -100,4 +112,35 @@ bool FineService::Pay(const std::string& billId)
     }
     std::cout << "未找到该罚款单。\n";
     return false;
+}
+
+std::vector<FineBillSnapshot> FineService::Snapshot() const
+{
+    std::vector<FineBillSnapshot> items;
+    items.reserve(fines.size());
+    for (std::size_t i = 0; i < fines.size(); ++i)
+        items.push_back(fines[i].Snapshot());
+    return items;
+}
+
+void FineService::Restore(const std::vector<FineBillSnapshot>& items)
+{
+    fines.clear();
+    fines.reserve(items.size());
+
+    int maxNumber = 0;
+    for (std::size_t i = 0; i < items.size(); ++i)
+    {
+        fines.push_back(FineBill(items[i]));
+
+        // 单号形如 F0001，取出数字部分算出下一个可用编号
+        const std::string& billId = items[i].billId;
+        if (billId.size() > 1 && billId[0] == 'F')
+        {
+            const int number = ToInt(billId.substr(1));
+            if (number > maxNumber)
+                maxNumber = number;
+        }
+    }
+    nextFineNumber = maxNumber + 1;
 }

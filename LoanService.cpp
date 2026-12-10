@@ -41,7 +41,7 @@ bool LoanService::Borrow(const std::string& resourceId, const std::string& reade
         return false;
     }
 
-    if (CountActiveLoans(readerId) >= reader->GetMaxBorrowCount())
+    if (CountActiveLoans(readerId) >= reader->GetMaxBorrowCount())  // 虚函数调用：上限由真实类型决定
     {
         std::cout << "该读者同时借阅已达上限（"
                   << reader->GetMaxBorrowCount() << " 项）。\n";
@@ -60,18 +60,18 @@ bool LoanService::Borrow(const std::string& resourceId, const std::string& reade
     }
 
     std::string reason;
-    if (!resource->CanBorrow(reason))
+    if (!resource->CanBorrow(reason))  // 虚函数调用：纸质查库存 / 电子恒可借
     {
         std::cout << reason << "\n";
         return false;
     }
-    if (!resource->OnBorrow())
+    if (!resource->OnBorrow())  // 虚函数调用：纸质库存 -1 / 电子空实现
     {
         std::cout << "借阅失败。\n";
         return false;
     }
 
-    records.push_back(BorrowRecord(resource->GetId(), resource->GetName(),
+    records.push_back(BorrowRecord(resource->GetId(), resource->GetName(),  // vector 容器：追加一条记录
                                    resource->Type(), reader->GetId(),
                                    reader->GetName(), reader->Type(),
                                    reader->GetLoanDays()));
@@ -102,7 +102,7 @@ bool LoanService::Return(const std::string& resourceId, const std::string& reade
             return false;
         }
 
-        resource->OnReturn();
+        resource->OnReturn();  // 虚函数调用：纸质库存 +1 / 电子空实现
         record.MarkReturned();
 
         PhysicalResource* physical = dynamic_cast<PhysicalResource*>(resource);
@@ -175,7 +175,7 @@ void LoanService::ShowRanking() const
                   << (resource != nullptr ? resource->GetName() : "已删除资源")
                   << "》 借阅 " << ranking[i].second << " 次";
         if (resource != nullptr)
-            std::cout << "（" << resource->Type() << "）";
+            std::cout << "（" << resource->Type() << "）";  // 虚函数调用：Type()
         std::cout << "\n";
     }
 }
@@ -200,7 +200,24 @@ bool LoanService::HasActiveLoanForResource(const std::string& resourceId) const
     return false;
 }
 
-const Repository<BorrowRecord>& LoanService::Records() const
+const std::vector<BorrowRecord>& LoanService::Records() const
 {
     return records;
+}
+
+std::vector<BorrowRecordSnapshot> LoanService::Snapshot() const
+{
+    std::vector<BorrowRecordSnapshot> items;
+    items.reserve(records.size());
+    for (std::size_t i = 0; i < records.size(); ++i)
+        items.push_back(records[i].Snapshot());
+    return items;
+}
+
+void LoanService::Restore(const std::vector<BorrowRecordSnapshot>& items)
+{
+    records.clear();
+    records.reserve(items.size());
+    for (std::size_t i = 0; i < items.size(); ++i)
+        records.push_back(BorrowRecord(items[i]));
 }

@@ -1,8 +1,7 @@
 #pragma once
 #include "Resource.h"
 
-// 电子书没有库存限制，可以多人同时借阅。
-class ES : public Resource
+class ES : public Resource  // 直接继承抽象基类，没有库存层
 {
     std::string format;
     double sizeMB;
@@ -17,7 +16,7 @@ public:
     std::string Type() const override;
 
     bool IsDigital() const override;
-    bool CanBorrow(std::string& reason) const override;
+    bool CanBorrow(std::string& reason) const override;  // 重写全部纯虚函数：多态的实现
     bool OnBorrow() override;
     void OnReturn() override;
 

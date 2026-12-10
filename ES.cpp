@@ -50,7 +50,7 @@ void ES::OnReturn()
 
 void ES::Show(std::ostream& os) const
 {
-    std::ostringstream sizeText;
+    std::ostringstream sizeText;  // 字符串输出流
     sizeText << std::fixed << std::setprecision(1) << sizeMB;
 
     os << "[" << Type() << "] 编号:" << GetId()

@@ -14,6 +14,6 @@ public:
     std::string GetAuthor() const;
     std::string GetPublisher() const;
 
-    std::string Type() const override;
+    std::string Type() const override;  // 重写纯虚函数：多态
     void Show(std::ostream& os) const override;
 };

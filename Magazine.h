@@ -1,7 +1,7 @@
 #pragma once
 #include "PhysicalResource.h"
 
-class Magazine : public PhysicalResource
+class Magazine : public PhysicalResource  // 继承 PhysicalResource，与 Book 是兄弟类
 {
     std::string issue;
 

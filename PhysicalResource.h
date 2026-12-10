@@ -1,8 +1,7 @@
 #pragma once
 #include "Resource.h"
 
-// 纸质资源有库存：借出减 1，归还加 1。
-class PhysicalResource : public Resource
+class PhysicalResource : public Resource  // 继承 Resource；Book / Magazine 再继承本类
 {
     int stock;
 
@@ -15,7 +14,7 @@ public:
 
     bool IsDigital() const override;
 
-    bool CanBorrow(std::string& reason) const override;
+    bool CanBorrow(std::string& reason) const override;  // 重写虚函数，电子资源 ES 不经过这一层
     bool OnBorrow() override;
     void OnReturn() override;
     bool AddStock(int count, std::string& reason);

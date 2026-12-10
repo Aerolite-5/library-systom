@@ -34,6 +34,6 @@ void Resource::SetCategory(const std::string& value)
 
 std::ostream& operator<<(std::ostream& os, const Resource& resource)
 {
-    resource.Show(os);
+    resource.Show(os);  // 虚函数调用：基类引用 → 派生类实现
     return os;
 }

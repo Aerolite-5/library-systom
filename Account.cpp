@@ -1,4 +1,4 @@
-﻿#pragma execution_character_set("utf-8")
+#pragma execution_character_set("utf-8")
 #include "Account.h"
 
 #include <cstdint>
@@ -113,10 +113,11 @@ std::string Sha256(const std::string& text)
 Account::Account()
     : currentIndex(-1)
 {
-    Entry entry;
+    AccountRecord entry;
     entry.username = "王铭扬";
     entry.salt = MakeSalt();
     entry.passwordHash = HashPassword(entry.salt, "wmy070522");
+    entry.role = "ADMIN";
     entries.push_back(entry);
 }
 
@@ -154,12 +155,41 @@ std::string Account::CurrentUsername() const
     return entries[static_cast<std::size_t>(currentIndex)].username;
 }
 
+bool Account::IsAdmin() const
+{
+    return IsLoggedIn()
+        && entries[static_cast<std::size_t>(currentIndex)].role == "ADMIN";
+}
+
+std::string Account::CurrentRole() const
+{
+    if (!IsLoggedIn())
+        return "";
+    return IsAdmin() ? "管理员" : "普通用户";
+}
+
+std::string Account::CurrentReaderId() const
+{
+    if (!IsLoggedIn())
+        return "";
+    return entries[static_cast<std::size_t>(currentIndex)].readerId;
+}
+
+bool Account::BindReader(const std::string& readerId)
+{
+    const std::string id = Trim(readerId);
+    if (!IsLoggedIn() || id.empty())
+        return false;
+    entries[static_cast<std::size_t>(currentIndex)].readerId = id;
+    return true;
+}
+
 bool Account::ChangeCurrentPassword(const std::string& oldPassword, const std::string& newPassword)
 {
     if (!IsLoggedIn())
         return false;
 
-    Entry& entry = entries[static_cast<std::size_t>(currentIndex)];
+    AccountRecord& entry = entries[static_cast<std::size_t>(currentIndex)];
     if (!VerifyPassword(entry, oldPassword))
     {
         std::cout << "原密码错误。\n";
@@ -181,7 +211,8 @@ bool Account::ChangeCurrentPassword(const std::string& oldPassword, const std::s
     return true;
 }
 
-bool Account::AddAccount(const std::string& username, const std::string& password)
+bool Account::AddAccount(const std::string& username, const std::string& password,
+                         bool isAdmin, const std::string& readerId)
 {
     const std::string name = Trim(username);
     if (name.empty())
@@ -204,13 +235,20 @@ bool Account::AddAccount(const std::string& username, const std::string& passwor
         std::cout << "密码至少 6 位。\n";
         return false;
     }
+    if (!isAdmin && Trim(readerId).empty())
+    {
+        std::cout << "普通用户账号必须绑定学号或工号。\n";
+        return false;
+    }
 
-    Entry entry;
+    AccountRecord entry;
     entry.username = name;
     entry.salt = MakeSalt();
     entry.passwordHash = HashPassword(entry.salt, password);
+    entry.role = isAdmin ? "ADMIN" : "USER";
+    entry.readerId = isAdmin ? std::string() : Trim(readerId);
     entries.push_back(entry);
-    std::cout << "添加成功。\n";
+    std::cout << (isAdmin ? "添加管理员账号成功。\n" : "添加普通用户账号成功。\n");
     return true;
 }
 
@@ -235,6 +273,35 @@ bool Account::DeleteAccount(const std::string& username)
     return true;
 }
 
+std::vector<AccountRecord> Account::Records() const
+{
+    return entries;
+}
+
+bool Account::Restore(const std::vector<AccountRecord>& items)
+{
+    if (items.empty())
+        return false;
+
+    std::vector<AccountRecord> normalized = items;
+    for (std::size_t i = 0; i < normalized.size(); ++i)
+    {
+        if (normalized[i].username.empty() || normalized[i].salt.empty()
+            || normalized[i].passwordHash.empty())
+        {
+            return false;
+        }
+        if (normalized[i].role != "ADMIN" && normalized[i].role != "USER")
+            normalized[i].role = "ADMIN";
+        if (normalized[i].role == "ADMIN")
+            normalized[i].readerId.clear();
+    }
+
+    entries = normalized;
+    currentIndex = -1;
+    return true;
+}
+
 int Account::FindIndex(const std::string& username) const
 {
     const std::string name = Trim(username);
@@ -246,7 +313,7 @@ int Account::FindIndex(const std::string& username) const
     return -1;
 }
 
-bool Account::VerifyPassword(const Entry& entry, const std::string& password) const
+bool Account::VerifyPassword(const AccountRecord& entry, const std::string& password) const
 {
     const std::string computed = HashPassword(entry.salt, password);
     const std::string& stored = entry.passwordHash;
@@ -259,7 +326,7 @@ bool Account::VerifyPassword(const Entry& entry, const std::string& password) co
     return difference == 0;
 }
 
-void Account::SetPassword(Entry& entry, const std::string& password)
+void Account::SetPassword(AccountRecord& entry, const std::string& password)
 {
     entry.salt = MakeSalt();
     entry.passwordHash = HashPassword(entry.salt, password);

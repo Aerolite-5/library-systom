@@ -1,4 +1,4 @@
-﻿#pragma execution_character_set("utf-8")
+#pragma execution_character_set("utf-8")
 #include "BorrowRecord.h"
 #include "BorrowDate.h"
 
@@ -18,6 +18,20 @@ BorrowRecord::BorrowRecord(const std::string& resourceId,
       dueTime(borrowTime + static_cast<std::time_t>(loanDays) * 24 * 60 * 60),
       returnTime(0),
       returned(false)
+{
+}
+
+BorrowRecord::BorrowRecord(const BorrowRecordSnapshot& snapshot)
+    : resourceId(snapshot.resourceId),
+      resourceName(snapshot.resourceName),
+      resourceType(snapshot.resourceType),
+      readerId(snapshot.readerId),
+      readerName(snapshot.readerName),
+      readerType(snapshot.readerType),
+      borrowTime(snapshot.borrowTime),
+      dueTime(snapshot.dueTime),
+      returnTime(snapshot.returnTime),
+      returned(snapshot.returned)
 {
 }
 
@@ -55,6 +69,22 @@ void BorrowRecord::MarkReturned()
 {
     returned = true;
     returnTime = std::time(nullptr);
+}
+
+BorrowRecordSnapshot BorrowRecord::Snapshot() const
+{
+    BorrowRecordSnapshot snapshot;
+    snapshot.resourceId = resourceId;
+    snapshot.resourceName = resourceName;
+    snapshot.resourceType = resourceType;
+    snapshot.readerId = readerId;
+    snapshot.readerName = readerName;
+    snapshot.readerType = readerType;
+    snapshot.borrowTime = borrowTime;
+    snapshot.dueTime = dueTime;
+    snapshot.returnTime = returnTime;
+    snapshot.returned = returned;
+    return snapshot;
 }
 
 void BorrowRecord::Show(std::ostream& os) const

@@ -3,17 +3,15 @@
 #include <vector>
 
 #include "BorrowRecord.h"
-#include "Repository.h"
 
 class ResourceCatalog;
 class ReaderRegistry;
 
-// 借阅服务：只处理借书、还书、借阅记录和借阅热度。
 class LoanService
 {
     ResourceCatalog& resources;
     ReaderRegistry& readers;
-    Repository<BorrowRecord> records;
+    std::vector<BorrowRecord> records;  // vector 容器：按值保存借阅记录
 
     int CountActiveLoans(const std::string& readerId) const;
 
@@ -28,5 +26,9 @@ public:
 
     bool HasActiveLoan(const std::string& readerId) const;
     bool HasActiveLoanForResource(const std::string& resourceId) const;
-    const Repository<BorrowRecord>& Records() const;
+    const std::vector<BorrowRecord>& Records() const;
+
+    // 供 DataStore 存盘 / 读盘使用：借阅记录整体导出、整体恢复
+    std::vector<BorrowRecordSnapshot> Snapshot() const;
+    void Restore(const std::vector<BorrowRecordSnapshot>& items);
 };

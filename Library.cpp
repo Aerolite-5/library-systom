@@ -31,16 +31,36 @@ FineService& Library::Fines()
     return fineService;
 }
 
+const ResourceCatalog& Library::Resources() const
+{
+    return resourceCatalog;
+}
+
+const ReaderRegistry& Library::Readers() const
+{
+    return readerRegistry;
+}
+
+const LoanService& Library::Loans() const
+{
+    return loanService;
+}
+
+const FineService& Library::Fines() const
+{
+    return fineService;
+}
+
 void Library::ShowStatistics() const
 {
     int physicalTitles = 0;
     int currentStock = 0;
     int digitalTitles = 0;
 
-    const auto& resources = resourceCatalog.All();
+    const std::vector<Resource*>& resources = resourceCatalog.All();
     for (std::size_t i = 0; i < resources.size(); ++i)
     {
-        if (resources[i]->IsDigital())
+        if (resources[i]->IsDigital())  // 虚函数调用：纸质 false / 电子 true
         {
             ++digitalTitles;
         }
@@ -58,7 +78,7 @@ void Library::ShowStatistics() const
 
     int students = 0;
     int teachers = 0;
-    const auto& readers = readerRegistry.All();
+    const std::vector<Reader*>& readers = readerRegistry.All();
     for (std::size_t i = 0; i < readers.size(); ++i)
     {
         if (readers[i]->Type() == "学生")
@@ -69,7 +89,7 @@ void Library::ShowStatistics() const
 
     int activePaper = 0;
     int activeDigital = 0;
-    const auto& records = loanService.Records();
+    const std::vector<BorrowRecord>& records = loanService.Records();
     for (std::size_t i = 0; i < records.size(); ++i)
     {
         if (records[i].IsReturned())

@@ -2,7 +2,7 @@
 #include <iostream>
 #include <string>
 
-class Category
+class Category 
 {
     std::string id;
     std::string name;

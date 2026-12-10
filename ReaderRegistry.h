@@ -3,12 +3,21 @@
 #include <vector>
 
 #include "Reader.h"
-#include "Repository.h"
 
-// 读者目录：只负责学生/教师档案，不处理借阅记录。
+// 读者快照：把 Student / Teacher 的字段摊平成纯数据，供 DataStore 存盘与读盘
+struct ReaderSnapshot
+{
+    std::string type;        // STUDENT / TEACHER
+    std::string id;
+    std::string name;
+    std::string major;       // 学生：院系
+    std::string department;  // 教师：院系
+    std::string title;       // 教师：职称
+};
+
 class ReaderRegistry
 {
-    Repository<Reader*> readers;
+    std::vector<Reader*> readers;  // vector 容器：基类指针，元素实际是 Student / Teacher
 
 public:
     ReaderRegistry();
@@ -18,7 +27,7 @@ public:
     ReaderRegistry& operator=(const ReaderRegistry&) = delete;
 
     bool AddStudent(const std::string& id, const std::string& name,
-                    const std::string& major);
+                    const std::string& major, bool quiet = false);
     bool AddTeacher(const std::string& id, const std::string& name,
                     const std::string& department, const std::string& title);
     bool Delete(const std::string& id);
@@ -26,5 +35,8 @@ public:
     void ShowAll() const;
     Reader* Find(const std::string& id);
     const Reader* Find(const std::string& id) const;
-    const Repository<Reader*>& All() const;
+    const std::vector<Reader*>& All() const;
+
+    std::vector<ReaderSnapshot> Snapshot() const;
+    void Restore(const std::vector<ReaderSnapshot>& items);
 };

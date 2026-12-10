@@ -2,7 +2,6 @@
 #include <iostream>
 #include <string>
 
-// 读者抽象基类：借阅上限和借期由具体读者类型决定。
 class Reader
 {
 protected:
@@ -17,7 +16,7 @@ public:
     std::string GetName() const;
 
     virtual std::string Type() const = 0;
-    virtual int GetMaxBorrowCount() const = 0;
+    virtual int GetMaxBorrowCount() const = 0;  // 纯虚函数：多态接口
     virtual int GetLoanDays() const = 0;
     virtual void Show(std::ostream& os) const = 0;
 };

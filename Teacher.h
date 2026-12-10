@@ -14,7 +14,7 @@ public:
     std::string GetTitle() const;
 
     std::string Type() const override;
-    int GetMaxBorrowCount() const override;
+    int GetMaxBorrowCount() const override;  // 多态体现：返回 10（Student 返回 5）
     int GetLoanDays() const override;
     void Show(std::ostream& os) const override;
 };

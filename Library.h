@@ -20,5 +20,11 @@ public:
     LoanService& Loans();
     FineService& Fines();
 
+    // const 版本：DataStore 存盘时只读地访问各个部件
+    const ResourceCatalog& Resources() const;
+    const ReaderRegistry& Readers() const;
+    const LoanService& Loans() const;
+    const FineService& Fines() const;
+
     void ShowStatistics() const;
 };

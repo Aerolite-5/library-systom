@@ -6,7 +6,7 @@ Student::Student(const std::string& id, const std::string& name,
     : Reader(id, name), major(major)
 {
 }
-
+    
 std::string Student::GetMajor() const
 {
     return major;

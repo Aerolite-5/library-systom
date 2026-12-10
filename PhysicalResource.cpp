@@ -3,7 +3,7 @@
 
 PhysicalResource::PhysicalResource(const std::string& id, const std::string& name,
                                    const std::string& category, int stock)
-    : Resource(id, name, category), stock(stock > 0 ? stock : 0)
+    : Resource(id, name, category), stock(stock > 0 ? stock : 0)  // 派生类构造：先调用基类 Resource 的构造函数
 {
 }
 

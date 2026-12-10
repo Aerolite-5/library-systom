@@ -18,6 +18,6 @@ std::string Reader::GetName() const
 
 std::ostream& operator<<(std::ostream& os, const Reader& reader)
 {
-    reader.Show(os);
+    reader.Show(os);  // 虚函数调用：基类引用 → Student / Teacher 的实现
     return os;
 }

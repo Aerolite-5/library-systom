@@ -3,17 +3,15 @@
 #include <vector>
 
 #include "FineBill.h"
-#include "Repository.h"
 
 class ResourceCatalog;
 class ReaderRegistry;
 
-// 罚款服务：只处理罚款单开具、查询和缴纳。
 class FineService
 {
     ResourceCatalog& resources;
     ReaderRegistry& readers;
-    Repository<FineBill> fines;
+    std::vector<FineBill> fines;  // vector 容器：按值保存罚款单
     int nextFineNumber;
 
 public:
@@ -23,4 +21,8 @@ public:
                    const std::string& reason, double amount);
     void ShowAll() const;
     bool Pay(const std::string& billId);
+
+    // 供 DataStore 存盘 / 读盘使用；恢复时会把下一个单号推到已用最大号之后，避免单号重复
+    std::vector<FineBillSnapshot> Snapshot() const;
+    void Restore(const std::vector<FineBillSnapshot>& items);
 };

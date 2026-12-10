@@ -3,8 +3,21 @@
 #include <iostream>
 #include <string>
 
-// 借阅记录建立资源与读者之间的关联，并保存借出、应还、归还时间。
-class BorrowRecord
+struct BorrowRecordSnapshot
+{
+    std::string resourceId;
+    std::string resourceName;
+    std::string resourceType;
+    std::string readerId;
+    std::string readerName;
+    std::string readerType;
+    std::time_t borrowTime = 0;
+    std::time_t dueTime = 0;
+    std::time_t returnTime = 0;
+    bool returned = false;
+};
+
+class BorrowRecord  // 值类型；LoanService 用 vector<BorrowRecord> 保存记录
 {
     std::string resourceId;
     std::string resourceName;
@@ -22,6 +35,7 @@ public:
                  const std::string& resourceType,
                  const std::string& readerId, const std::string& readerName,
                  const std::string& readerType, int loanDays);
+    explicit BorrowRecord(const BorrowRecordSnapshot& snapshot);
 
     std::string GetResourceId() const;
     std::string GetReaderId() const;
@@ -30,6 +44,8 @@ public:
     std::string GetReturnDateText() const;
     bool IsReturned() const;
     void MarkReturned();
+
+    BorrowRecordSnapshot Snapshot() const;
 
     void Show(std::ostream& os) const;
 };
